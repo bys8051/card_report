@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>현장 업무 관리 시스템</title>
+  <!-- Bootstrap 5 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css">
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css">
+  <!-- Google Fonts: Noto Sans KR -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- ========================================================
+     TOP HEADER
+     ======================================================== -->
+<header id="top-header">
+  <div class="brand">
+    <i class="bi bi-kanban-fill me-2"></i>현장 업무 관리
+    <span>Business Tracker</span>
+  </div>
+  <div class="header-date" id="header-date"></div>
+</header>
+
+<!-- ========================================================
+     SIDEBAR
+     ======================================================== -->
+<nav id="sidebar">
+  <div class="nav-section-label">메인 메뉴</div>
+
+  <div class="nav-item active" data-view="dashboard">
+    <span class="nav-icon"><i class="bi bi-speedometer2"></i></span>
+    대시보드
+  </div>
+  <div class="nav-item" data-view="projects">
+    <span class="nav-icon"><i class="bi bi-folder2-open"></i></span>
+    프로젝트
+  </div>
+  <div class="nav-item" data-view="issues">
+    <span class="nav-icon"><i class="bi bi-exclamation-triangle"></i></span>
+    현장 이슈
+    <span class="nav-badge d-none" id="nav-badge-issues"></span>
+  </div>
+  <div class="nav-item" data-view="instructions">
+    <span class="nav-icon"><i class="bi bi-journal-check"></i></span>
+    지시사항
+    <span class="nav-badge d-none" id="nav-badge-instructions"></span>
+  </div>
+</nav>
+
+<!-- ========================================================
+     MAIN CONTENT
+     ======================================================== -->
+<main id="main">
+
+  <!-- ======================================================
+       VIEW: DASHBOARD
+       ====================================================== -->
+  <section class="view active" id="view-dashboard">
+    <div class="section-header mb-3">
+      <h1 class="section-title"><i class="bi bi-speedometer2 me-2 text-primary"></i>대시보드</h1>
+      <button class="btn btn-sm btn-outline-primary" onclick="App.loadDashboard()">
+        <i class="bi bi-arrow-clockwise me-1"></i>새로고침
+      </button>
+    </div>
+
+    <!-- Stat cards row -->
+    <div class="row g-3 mb-4" id="dash-stats">
+      <!-- Filled by JS -->
+    </div>
+
+    <!-- Recent rows -->
+    <div class="row g-3">
+      <!-- Recent projects -->
+      <div class="col-lg-4">
+        <div class="card h-100">
+          <div class="card-header-custom">
+            <i class="bi bi-folder2-open text-primary"></i>최근 프로젝트
+          </div>
+          <div class="card-body-custom">
+            <ul class="recent-list" id="dash-recent-projects">
+              <li><span class="text-muted small">로딩 중...</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <!-- Recent issues -->
+      <div class="col-lg-4">
+        <div class="card h-100">
+          <div class="card-header-custom">
+            <i class="bi bi-exclamation-triangle text-danger"></i>최근 현장이슈
+          </div>
+          <div class="card-body-custom">
+            <ul class="recent-list" id="dash-recent-issues">
+              <li><span class="text-muted small">로딩 중...</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <!-- Urgent instructions -->
+      <div class="col-lg-4">
+        <div class="card h-100">
+          <div class="card-header-custom">
+            <i class="bi bi-journal-check text-warning"></i>미완료 지시사항
+          </div>
+          <div class="card-body-custom">
+            <ul class="recent-list" id="dash-urgent-instructions">
+              <li><span class="text-muted small">로딩 중...</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================================================
+       VIEW: PROJECTS
+       ====================================================== -->
+  <section class="view" id="view-projects">
+    <div class="section-header">
+      <h1 class="section-title"><i class="bi bi-folder2-open me-2 text-primary"></i>프로젝트 관리</h1>
+      <button class="btn btn-primary btn-sm" onclick="App.openProjectModal()">
+        <i class="bi bi-plus-lg me-1"></i>프로젝트 추가
+      </button>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <select class="form-select" id="proj-filter-status" onchange="App.loadProjects()">
+        <option value="">전체 상태</option>
+        <option value="진행중">진행중</option>
+        <option value="완료">완료</option>
+        <option value="보류">보류</option>
+        <option value="취소">취소</option>
+      </select>
+      <input type="text" class="form-control" id="proj-filter-search" placeholder="프로젝트명 / 담당자 검색…"
+             oninput="App.debouncedLoadProjects()">
+      <button class="btn btn-sm btn-outline-secondary" onclick="App.clearProjectFilters()">
+        <i class="bi bi-x-circle me-1"></i>초기화
+      </button>
+      <span class="ms-auto small text-muted" id="proj-count"></span>
+    </div>
+
+    <!-- Table -->
+    <div class="table-container">
+      <table class="table table-hover" id="proj-table">
+        <thead>
+          <tr>
+            <th>프로젝트명</th>
+            <th>담당자</th>
+            <th>상태</th>
+            <th>진행률</th>
+            <th>시작일</th>
+            <th>종료일</th>
+            <th>수정일</th>
+            <th style="width:90px;">관리</th>
+          </tr>
+        </thead>
+        <tbody id="proj-tbody">
+          <tr><td colspan="8" class="text-center py-4 text-muted">로딩 중...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ======================================================
+       VIEW: ISSUES
+       ====================================================== -->
+  <section class="view" id="view-issues">
+    <div class="section-header">
+      <h1 class="section-title"><i class="bi bi-exclamation-triangle me-2 text-danger"></i>현장 이슈 관리</h1>
+      <button class="btn btn-danger btn-sm" onclick="App.openIssueModal()">
+        <i class="bi bi-plus-lg me-1"></i>이슈 등록
+      </button>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <select class="form-select" id="issue-filter-status" onchange="App.loadIssues()">
+        <option value="">전체 상태</option>
+        <option value="미처리">미처리</option>
+        <option value="처리중">처리중</option>
+        <option value="완료">완료</option>
+      </select>
+      <select class="form-select" id="issue-filter-priority" onchange="App.loadIssues()">
+        <option value="">전체 우선순위</option>
+        <option value="긴급">긴급</option>
+        <option value="높음">높음</option>
+        <option value="보통">보통</option>
+        <option value="낮음">낮음</option>
+      </select>
+      <input type="text" class="form-control" id="issue-filter-search" placeholder="제목 / 위치 / 보고자 검색…"
+             oninput="App.debouncedLoadIssues()">
+      <button class="btn btn-sm btn-outline-secondary" onclick="App.clearIssueFilters()">
+        <i class="bi bi-x-circle me-1"></i>초기화
+      </button>
+      <span class="ms-auto small text-muted" id="issue-count"></span>
+    </div>
+
+    <!-- Table -->
+    <div class="table-container">
+      <table class="table table-hover" id="issue-table">
+        <thead>
+          <tr>
+            <th>제목</th>
+            <th>현장위치</th>
+            <th>우선순위</th>
+            <th>상태</th>
+            <th>담당자</th>
+            <th>프로젝트</th>
+            <th>등록일</th>
+            <th style="width:90px;">관리</th>
+          </tr>
+        </thead>
+        <tbody id="issue-tbody">
+          <tr><td colspan="8" class="text-center py-4 text-muted">로딩 중...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ======================================================
+       VIEW: INSTRUCTIONS
+       ====================================================== -->
+  <section class="view" id="view-instructions">
+    <div class="section-header">
+      <h1 class="section-title"><i class="bi bi-journal-check me-2 text-warning"></i>지시사항 관리</h1>
+      <button class="btn btn-warning btn-sm text-dark" onclick="App.openInstructionModal()">
+        <i class="bi bi-plus-lg me-1"></i>지시사항 추가
+      </button>
+    </div>
+
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <select class="form-select" id="inst-filter-status" onchange="App.loadInstructions()">
+        <option value="">전체 상태</option>
+        <option value="미완료">미완료</option>
+        <option value="진행중">진행중</option>
+        <option value="완료">완료</option>
+      </select>
+      <select class="form-select" id="inst-filter-from" onchange="App.loadInstructions()">
+        <option value="">전체 출처</option>
+        <option value="사장님">사장님</option>
+        <option value="연구소장">연구소장</option>
+        <option value="기타">기타</option>
+      </select>
+      <select class="form-select" id="inst-filter-priority" onchange="App.loadInstructions()">
+        <option value="">전체 우선순위</option>
+        <option value="긴급">긴급</option>
+        <option value="일반">일반</option>
+      </select>
+      <input type="text" class="form-control" id="inst-filter-search" placeholder="제목 / 내용 검색…"
+             oninput="App.debouncedLoadInstructions()">
+      <button class="btn btn-sm btn-outline-secondary" onclick="App.clearInstructionFilters()">
+        <i class="bi bi-x-circle me-1"></i>초기화
+      </button>
+      <span class="ms-auto small text-muted" id="inst-count"></span>
+    </div>
+
+    <!-- Table -->
+    <div class="table-container">
+      <table class="table table-hover">
+        <thead>
+          <tr>
+            <th>제목</th>
+            <th>출처</th>
+            <th>우선순위</th>
+            <th>상태</th>
+            <th>마감일</th>
+            <th>등록일</th>
+            <th>완료일</th>
+            <th style="width:90px;">관리</th>
+          </tr>
+        </thead>
+        <tbody id="inst-tbody">
+          <tr><td colspan="8" class="text-center py-4 text-muted">로딩 중...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+</main><!-- /main -->
+
+<!-- ========================================================
+     TOAST CONTAINER
+     ======================================================== -->
+<div id="toast-container"></div>
+
+<!-- ========================================================
+     MODAL: PROJECT
+     ======================================================== -->
+<div class="modal fade" id="projectModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="projectModalTitle">프로젝트 추가</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="proj-id">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label">프로젝트명 <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="proj-name" placeholder="프로젝트 이름을 입력하세요" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">담당자</label>
+            <input type="text" class="form-control" id="proj-manager" placeholder="담당자 이름">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">상태</label>
+            <select class="form-select" id="proj-status">
+              <option value="진행중">진행중</option>
+              <option value="완료">완료</option>
+              <option value="보류">보류</option>
+              <option value="취소">취소</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label">진행률 <span id="proj-progress-val">0</span>%</label>
+            <input type="range" class="form-range" id="proj-progress" min="0" max="100" value="0"
+                   oninput="document.getElementById('proj-progress-val').textContent=this.value">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">시작일</label>
+            <input type="date" class="form-control" id="proj-start-date">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">종료일</label>
+            <input type="date" class="form-control" id="proj-end-date">
+          </div>
+          <div class="col-12">
+            <label class="form-label">설명</label>
+            <textarea class="form-control" id="proj-description" rows="3" placeholder="프로젝트 설명 (선택사항)"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+        <button type="button" class="btn btn-primary" onclick="App.saveProject()">
+          <i class="bi bi-check-lg me-1"></i>저장
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================
+     MODAL: ISSUE
+     ======================================================== -->
+<div class="modal fade" id="issueModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="issueModalTitle">이슈 등록</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="issue-id">
+        <div class="row g-3">
+          <div class="col-12">
+            <label class="form-label">제목 <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="issue-title" placeholder="이슈 제목" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">현장위치</label>
+            <input type="text" class="form-control" id="issue-location" placeholder="현장 위치">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">관련 프로젝트</label>
+            <select class="form-select" id="issue-project-id">
+              <option value="">-- 없음 --</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">우선순위</label>
+            <select class="form-select" id="issue-priority">
+              <option value="긴급">긴급</option>
+              <option value="높음">높음</option>
+              <option value="보통" selected>보통</option>
+              <option value="낮음">낮음</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">상태</label>
+            <select class="form-select" id="issue-status">
+              <option value="미처리">미처리</option>
+              <option value="처리중">처리중</option>
+              <option value="완료">완료</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">보고자</label>
+            <input type="text" class="form-control" id="issue-reporter" placeholder="보고자 이름">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">담당자</label>
+            <input type="text" class="form-control" id="issue-assigned-to" placeholder="처리 담당자">
+          </div>
+          <div class="col-12">
+            <label class="form-label">설명</label>
+            <textarea class="form-control" id="issue-description" rows="3" placeholder="이슈 상세 내용"></textarea>
+          </div>
+          <div class="col-12" id="issue-resolution-wrap">
+            <label class="form-label">처리 결과 / 비고</label>
+            <textarea class="form-control" id="issue-resolution-note" rows="2" placeholder="처리 내용 또는 비고"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+        <button type="button" class="btn btn-danger" onclick="App.saveIssue()">
+          <i class="bi bi-check-lg me-1"></i>저장
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================
+     MODAL: INSTRUCTION
+     ======================================================== -->
+<div class="modal fade" id="instructionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="instructionModalTitle">지시사항 추가</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="inst-id">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">지시자 <span class="text-danger">*</span></label>
+            <select class="form-select" id="inst-from-person">
+              <option value="사장님">사장님</option>
+              <option value="연구소장">연구소장</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">우선순위</label>
+            <select class="form-select" id="inst-priority">
+              <option value="일반" selected>일반</option>
+              <option value="긴급">긴급</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label">제목 <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="inst-title" placeholder="지시사항 제목" required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">상태</label>
+            <select class="form-select" id="inst-status">
+              <option value="미완료">미완료</option>
+              <option value="진행중">진행중</option>
+              <option value="완료">완료</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">마감일</label>
+            <input type="date" class="form-control" id="inst-deadline">
+          </div>
+          <div class="col-12">
+            <label class="form-label">내용</label>
+            <textarea class="form-control" id="inst-content" rows="3" placeholder="지시사항 상세 내용"></textarea>
+          </div>
+          <div class="col-12">
+            <label class="form-label">완료 비고</label>
+            <textarea class="form-control" id="inst-completion-note" rows="2" placeholder="완료 내용 또는 비고 (완료 시 작성)"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+        <button type="button" class="btn btn-warning text-dark" onclick="App.saveInstruction()">
+          <i class="bi bi-check-lg me-1"></i>저장
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================
+     MODAL: CONFIRM DELETE
+     ======================================================== -->
+<div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white" style="border-radius: 10px 10px 0 0;">
+        <h5 class="modal-title">삭제 확인</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body text-center py-3">
+        <i class="bi bi-trash3 text-danger fs-2 d-block mb-2"></i>
+        <p id="confirm-message" class="mb-0">삭제하시겠습니까?</p>
+        <small class="text-muted">이 작업은 되돌릴 수 없습니다.</small>
+      </div>
+      <div class="modal-footer justify-content-center gap-2">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
+        <button type="button" class="btn btn-danger btn-sm" id="confirm-delete-btn">삭제</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bootstrap JS -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<!-- App JS -->
+<script src="/static/js/app.js"></script>
+</body>
+</html>

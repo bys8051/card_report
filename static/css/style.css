@@ -1,0 +1,360 @@
+/* ============================================================
+   Card Report – Korean Business Tracker
+   ============================================================ */
+
+:root {
+  --primary:    #1a56db;
+  --primary-dk: #1e429f;
+  --sidebar-w:  220px;
+  --header-h:   56px;
+  --radius:     10px;
+  --shadow:     0 2px 12px rgba(0,0,0,.08);
+  --border:     #e5e7eb;
+  --bg:         #f3f4f8;
+  --card-bg:    #ffffff;
+}
+
+/* ---------- Reset / Base ---------------------------------- */
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: 'Noto Sans KR', 'Segoe UI', sans-serif;
+  background: var(--bg);
+  color: #1f2937;
+  min-height: 100vh;
+}
+
+/* ---------- Top Header ------------------------------------ */
+#top-header {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: var(--header-h);
+  background: var(--primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  padding: 0 1.25rem;
+  z-index: 1000;
+  box-shadow: 0 2px 8px rgba(0,0,0,.18);
+  gap: 1rem;
+}
+#top-header .brand {
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: -.3px;
+  white-space: nowrap;
+}
+#top-header .brand span { font-size: .75rem; font-weight: 400; opacity: .75; margin-left: .4rem; }
+#top-header .header-date {
+  font-size: .8rem;
+  opacity: .8;
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* ---------- Sidebar --------------------------------------- */
+#sidebar {
+  position: fixed;
+  top: var(--header-h);
+  left: 0;
+  width: var(--sidebar-w);
+  bottom: 0;
+  background: #fff;
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  z-index: 900;
+  padding: .75rem 0;
+}
+.nav-section-label {
+  font-size: .68rem;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: #9ca3af;
+  padding: .9rem 1.1rem .3rem;
+  font-weight: 600;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .6rem 1.1rem;
+  cursor: pointer;
+  border-radius: 0;
+  color: #374151;
+  font-size: .9rem;
+  font-weight: 500;
+  transition: background .15s, color .15s;
+  border-left: 3px solid transparent;
+  user-select: none;
+}
+.nav-item:hover { background: #f0f4ff; color: var(--primary); }
+.nav-item.active {
+  background: #eff6ff;
+  color: var(--primary);
+  border-left-color: var(--primary);
+  font-weight: 600;
+}
+.nav-item .nav-icon { font-size: 1.1rem; width: 1.3rem; text-align: center; }
+.nav-badge {
+  margin-left: auto;
+  background: #ef4444;
+  color: #fff;
+  font-size: .65rem;
+  border-radius: 999px;
+  padding: .05rem .42rem;
+  font-weight: 700;
+  min-width: 1.3rem;
+  text-align: center;
+}
+
+/* ---------- Main content ---------------------------------- */
+#main {
+  margin-left: var(--sidebar-w);
+  margin-top: var(--header-h);
+  padding: 1.5rem;
+  min-height: calc(100vh - var(--header-h));
+}
+
+/* ---------- Section / view -------------------------------- */
+.view { display: none; }
+.view.active { display: block; }
+
+/* ---------- Cards ---------------------------------------- */
+.card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+}
+.card-header-custom {
+  padding: .85rem 1.1rem;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-weight: 600;
+  font-size: .95rem;
+}
+.card-body-custom { padding: 1rem 1.1rem; }
+
+/* ---------- Stat cards ------------------------------------ */
+.stat-card {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  padding: 1.2rem 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  transition: box-shadow .2s, transform .2s;
+}
+.stat-card:hover { box-shadow: 0 6px 24px rgba(0,0,0,.12); transform: translateY(-2px); }
+.stat-icon {
+  width: 52px; height: 52px;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+}
+.stat-icon.blue   { background: #dbeafe; color: #1d4ed8; }
+.stat-icon.green  { background: #dcfce7; color: #15803d; }
+.stat-icon.red    { background: #fee2e2; color: #b91c1c; }
+.stat-icon.yellow { background: #fef9c3; color: #a16207; }
+.stat-info { flex: 1; min-width: 0; }
+.stat-value { font-size: 1.9rem; font-weight: 700; line-height: 1; color: #111827; }
+.stat-label { font-size: .78rem; color: #6b7280; margin-top: .2rem; }
+.stat-sub   { font-size: .72rem; color: #9ca3af; margin-top: .15rem; }
+
+/* ---------- Table ---------------------------------------- */
+.table-container {
+  background: var(--card-bg);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+.table {
+  margin: 0;
+  font-size: .875rem;
+}
+.table thead th {
+  background: #f8fafc;
+  color: #6b7280;
+  font-weight: 600;
+  font-size: .78rem;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  border-bottom: 1px solid var(--border);
+  padding: .75rem 1rem;
+  white-space: nowrap;
+}
+.table tbody td {
+  padding: .7rem 1rem;
+  vertical-align: middle;
+  border-color: #f3f4f6;
+}
+.table tbody tr:hover { background: #f9fafb; }
+.table tbody tr:last-child td { border-bottom: none; }
+
+/* ---------- Badges ---------------------------------------- */
+.badge-status {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .25rem .6rem;
+  border-radius: 999px;
+  font-size: .72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+/* Project status */
+.badge-진행중   { background: #dbeafe; color: #1e40af; }
+.badge-완료     { background: #dcfce7; color: #15803d; }
+.badge-보류     { background: #fef3c7; color: #92400e; }
+.badge-취소     { background: #f3f4f6; color: #6b7280; }
+/* Issue priority */
+.badge-긴급     { background: #fee2e2; color: #991b1b; }
+.badge-높음     { background: #ffedd5; color: #9a3412; }
+.badge-보통     { background: #f0fdf4; color: #166534; }
+.badge-낮음     { background: #f8fafc; color: #64748b; }
+/* Issue status */
+.badge-미처리   { background: #fee2e2; color: #991b1b; }
+.badge-처리중   { background: #dbeafe; color: #1e40af; }
+/* Instruction from */
+.badge-사장님   { background: #ede9fe; color: #5b21b6; }
+.badge-연구소장 { background: #e0f2fe; color: #0369a1; }
+.badge-기타     { background: #f3f4f6; color: #374151; }
+/* Priority pill for instructions */
+.badge-일반     { background: #f0fdf4; color: #166534; }
+
+/* ---------- Progress bar ---------------------------------- */
+.progress-wrap { display: flex; align-items: center; gap: .5rem; }
+.progress { flex: 1; height: 8px; border-radius: 999px; background: #e5e7eb; margin: 0; }
+.progress-bar { border-radius: 999px; }
+.progress-label { font-size: .78rem; color: #6b7280; min-width: 2.2rem; text-align: right; }
+
+/* ---------- Filter bar ------------------------------------ */
+.filter-bar {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .75rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem;
+  align-items: center;
+  margin-bottom: 1rem;
+  box-shadow: var(--shadow);
+}
+.filter-bar .form-select,
+.filter-bar .form-control {
+  font-size: .83rem;
+  border-radius: 6px;
+  border-color: #d1d5db;
+  padding: .35rem .65rem;
+}
+.filter-bar .form-select { min-width: 110px; }
+.filter-bar .form-control { min-width: 180px; }
+
+/* ---------- Section header -------------------------------- */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+.section-title { font-size: 1.15rem; font-weight: 700; color: #111827; margin: 0; }
+.section-subtitle { font-size: .8rem; color: #9ca3af; margin-left: .4rem; }
+
+/* ---------- Action buttons -------------------------------- */
+.btn-action {
+  padding: .22rem .55rem;
+  font-size: .75rem;
+  border-radius: 5px;
+  border: 1px solid transparent;
+}
+.btn-edit   { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.btn-delete { background: #fff1f2; color: #be123c; border-color: #fecdd3; }
+.btn-edit:hover   { background: #dbeafe; color: #1e40af; }
+.btn-delete:hover { background: #ffe4e6; color: #9f1239; }
+
+/* ---------- Modal ----------------------------------------- */
+.modal-header { background: var(--primary); color: #fff; border-radius: var(--radius) var(--radius) 0 0; }
+.modal-header .btn-close { filter: invert(1) grayscale(1) brightness(2); }
+.modal-title { font-size: 1rem; font-weight: 600; }
+.modal-content { border-radius: var(--radius); border: none; box-shadow: 0 20px 60px rgba(0,0,0,.18); }
+.form-label { font-size: .83rem; font-weight: 600; color: #374151; margin-bottom: .3rem; }
+.form-control, .form-select { font-size: .87rem; border-radius: 6px; }
+
+/* ---------- Dashboard recent lists ------------------------ */
+.recent-list { list-style: none; margin: 0; padding: 0; }
+.recent-list li {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .55rem 0;
+  border-bottom: 1px solid #f3f4f6;
+  font-size: .85rem;
+}
+.recent-list li:last-child { border-bottom: none; }
+.recent-list .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-list .meta  { font-size: .75rem; color: #9ca3af; white-space: nowrap; }
+
+/* ---------- Empty state ----------------------------------- */
+.empty-state {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: #9ca3af;
+}
+.empty-state .empty-icon { font-size: 2.5rem; margin-bottom: .5rem; }
+.empty-state p { margin: 0; font-size: .9rem; }
+
+/* ---------- Toast ----------------------------------------- */
+#toast-container {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+}
+.toast-item {
+  background: #1f2937;
+  color: #fff;
+  padding: .7rem 1.1rem;
+  border-radius: 8px;
+  font-size: .85rem;
+  box-shadow: 0 4px 16px rgba(0,0,0,.2);
+  animation: slideIn .25s ease;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  max-width: 320px;
+}
+.toast-item.success { background: #15803d; }
+.toast-item.error   { background: #b91c1c; }
+@keyframes slideIn {
+  from { transform: translateX(100%); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
+}
+
+/* ---------- Deadline indicator ---------------------------- */
+.deadline-urgent { color: #b91c1c; font-weight: 600; }
+.deadline-soon   { color: #d97706; }
+.deadline-ok     { color: #374151; }
+
+/* ---------- Scrollbar ------------------------------------- */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #d1d5db; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #9ca3af; }
+
+/* ---------- Responsive ------------------------------------ */
+@media (max-width: 768px) {
+  #sidebar { display: none; }
+  #main { margin-left: 0; padding: 1rem; }
+}
