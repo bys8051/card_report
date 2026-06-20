@@ -51,6 +51,19 @@ def rows_to_list(rows):
     return [dict(r) for r in rows]
 
 
+def compute_stock(row):
+    d = dict(row) if not isinstance(row, dict) else row
+    inv = (d.get('quantity') or 0) * (d.get('avg_price') or 0)
+    val = (d.get('quantity') or 0) * (d.get('current_price') or 0)
+    pnl = val - inv
+    pnl_pct = round((pnl / inv * 100), 2) if inv > 0 else 0.0
+    d['total_investment'] = round(inv, 2)
+    d['current_value'] = round(val, 2)
+    d['pnl'] = round(pnl, 2)
+    d['pnl_pct'] = pnl_pct
+    return d
+
+
 # ---------------------------------------------------------------------------
 # Schema initialisation
 # ---------------------------------------------------------------------------
@@ -95,6 +108,21 @@ CREATE TABLE IF NOT EXISTS instructions (
     created_at       TEXT    NOT NULL,
     completed_at     TEXT,
     completion_note  TEXT
+);
+
+CREATE TABLE IF NOT EXISTS stocks (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticker        TEXT    NOT NULL DEFAULT '',
+    name          TEXT    NOT NULL,
+    market        TEXT    NOT NULL DEFAULT 'KOSPI',
+    quantity      REAL    NOT NULL DEFAULT 0,
+    avg_price     REAL    NOT NULL DEFAULT 0,
+    current_price REAL    NOT NULL DEFAULT 0,
+    currency      TEXT    NOT NULL DEFAULT 'KRW',
+    memo          TEXT    NOT NULL DEFAULT '',
+    bought_date   TEXT,
+    created_at    TEXT    NOT NULL,
+    updated_at    TEXT    NOT NULL
 );
 """
 
@@ -169,6 +197,17 @@ def dashboard():
         )
     )
 
+    # Stocks summary
+    stock_rows = rows_to_list(query_db("SELECT * FROM stocks ORDER BY updated_at DESC"))
+    stocks_computed = [compute_stock(s) for s in stock_rows]
+    profit_count = sum(1 for s in stocks_computed if s['pnl'] > 0)
+    loss_count   = sum(1 for s in stocks_computed if s['pnl'] < 0)
+    krw_inv = sum(s['total_investment'] for s in stocks_computed if s['currency'] == 'KRW')
+    krw_val = sum(s['current_value']    for s in stocks_computed if s['currency'] == 'KRW')
+    usd_inv = sum(s['total_investment'] for s in stocks_computed if s['currency'] == 'USD')
+    usd_val = sum(s['current_value']    for s in stocks_computed if s['currency'] == 'USD')
+    top_stocks = sorted(stocks_computed, key=lambda x: abs(x['pnl_pct']), reverse=True)[:5]
+
     return jsonify({
         'projects': {
             'total': project_total,
@@ -183,6 +222,22 @@ def dashboard():
             'total': sum(inst_stats.values()),
             'by_status': inst_stats,
             'pending': inst_stats.get('미완료', 0) + inst_stats.get('진행중', 0),
+        },
+        'stocks': {
+            'count': len(stocks_computed),
+            'profit_count': profit_count,
+            'loss_count': loss_count,
+            'krw': {
+                'investment': round(krw_inv),
+                'current_value': round(krw_val),
+                'pnl': round(krw_val - krw_inv),
+            },
+            'usd': {
+                'investment': round(usd_inv, 2),
+                'current_value': round(usd_val, 2),
+                'pnl': round(usd_val - usd_inv, 2),
+            },
+            'top': top_stocks,
         },
         'recent_projects': recent_projects,
         'recent_issues': recent_issues,
@@ -514,6 +569,125 @@ def delete_instruction(iid):
     if row is None:
         return jsonify({'error': '지시사항을 찾을 수 없습니다.'}), 404
     execute_db("DELETE FROM instructions WHERE id=?", (iid,))
+    return jsonify({'message': '삭제되었습니다.'})
+
+
+# ---------------------------------------------------------------------------
+# Routes – stocks CRUD
+# ---------------------------------------------------------------------------
+
+@app.route('/api/stocks/summary', methods=['GET'])
+def stocks_summary_route():
+    rows = rows_to_list(query_db("SELECT * FROM stocks"))
+    computed = [compute_stock(s) for s in rows]
+    profit_count = sum(1 for s in computed if s['pnl'] > 0)
+    loss_count   = sum(1 for s in computed if s['pnl'] < 0)
+    krw_inv = sum(s['total_investment'] for s in computed if s['currency'] == 'KRW')
+    krw_val = sum(s['current_value']    for s in computed if s['currency'] == 'KRW')
+    usd_inv = sum(s['total_investment'] for s in computed if s['currency'] == 'USD')
+    usd_val = sum(s['current_value']    for s in computed if s['currency'] == 'USD')
+    return jsonify({
+        'count': len(computed),
+        'profit_count': profit_count,
+        'loss_count': loss_count,
+        'krw': {
+            'investment': round(krw_inv),
+            'current_value': round(krw_val),
+            'pnl': round(krw_val - krw_inv),
+        },
+        'usd': {
+            'investment': round(usd_inv, 2),
+            'current_value': round(usd_val, 2),
+            'pnl': round(usd_val - usd_inv, 2),
+        },
+    })
+
+
+@app.route('/api/stocks', methods=['GET'])
+def list_stocks():
+    market_filter   = request.args.get('market', '')
+    currency_filter = request.args.get('currency', '')
+    search          = request.args.get('search', '')
+
+    conditions, args = [], []
+    if market_filter:
+        conditions.append("market=?"); args.append(market_filter)
+    if currency_filter:
+        conditions.append("currency=?"); args.append(currency_filter)
+    if search:
+        conditions.append("(name LIKE ? OR ticker LIKE ?)")
+        args += [f'%{search}%', f'%{search}%']
+
+    where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
+    rows = query_db(f"SELECT * FROM stocks {where} ORDER BY updated_at DESC", args)
+    return jsonify([compute_stock(r) for r in rows_to_list(rows)])
+
+
+@app.route('/api/stocks/<int:sid>', methods=['GET'])
+def get_stock(sid):
+    row = query_db("SELECT * FROM stocks WHERE id=?", (sid,), one=True)
+    if row is None:
+        return jsonify({'error': '종목을 찾을 수 없습니다.'}), 404
+    return jsonify(compute_stock(row_to_dict(row)))
+
+
+@app.route('/api/stocks', methods=['POST'])
+def create_stock():
+    data = request.get_json(force=True)
+    now = datetime.now().isoformat(sep=' ', timespec='seconds')
+    cur = execute_db(
+        "INSERT INTO stocks (ticker, name, market, quantity, avg_price, current_price, currency, memo, bought_date, created_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            data.get('ticker', '').strip(),
+            data.get('name', '').strip(),
+            data.get('market', 'KOSPI'),
+            float(data.get('quantity', 0) or 0),
+            float(data.get('avg_price', 0) or 0),
+            float(data.get('current_price', 0) or 0),
+            data.get('currency', 'KRW'),
+            data.get('memo', ''),
+            data.get('bought_date') or None,
+            now, now,
+        )
+    )
+    row = query_db("SELECT * FROM stocks WHERE id=?", (cur.lastrowid,), one=True)
+    return jsonify(compute_stock(row_to_dict(row))), 201
+
+
+@app.route('/api/stocks/<int:sid>', methods=['PUT'])
+def update_stock(sid):
+    row = query_db("SELECT * FROM stocks WHERE id=?", (sid,), one=True)
+    if row is None:
+        return jsonify({'error': '종목을 찾을 수 없습니다.'}), 404
+    data = request.get_json(force=True)
+    now = datetime.now().isoformat(sep=' ', timespec='seconds')
+    execute_db(
+        "UPDATE stocks SET ticker=?, name=?, market=?, quantity=?, avg_price=?, current_price=?, "
+        "currency=?, memo=?, bought_date=?, updated_at=? WHERE id=?",
+        (
+            data.get('ticker', row['ticker']).strip(),
+            data.get('name', row['name']).strip(),
+            data.get('market', row['market']),
+            float(data.get('quantity', row['quantity']) or 0),
+            float(data.get('avg_price', row['avg_price']) or 0),
+            float(data.get('current_price', row['current_price']) or 0),
+            data.get('currency', row['currency']),
+            data.get('memo', row['memo']),
+            data.get('bought_date') or None,
+            now, sid,
+        )
+    )
+    updated = query_db("SELECT * FROM stocks WHERE id=?", (sid,), one=True)
+    return jsonify(compute_stock(row_to_dict(updated)))
+
+
+@app.route('/api/stocks/<int:sid>', methods=['DELETE'])
+def delete_stock(sid):
+    row = query_db("SELECT id FROM stocks WHERE id=?", (sid,), one=True)
+    if row is None:
+        return jsonify({'error': '종목을 찾을 수 없습니다.'}), 404
+    execute_db("DELETE FROM stocks WHERE id=?", (sid,))
     return jsonify({'message': '삭제되었습니다.'})
 
 

@@ -159,6 +159,7 @@ const App = (() => {
       case 'projects':     loadProjects();     break;
       case 'issues':       loadIssues();       break;
       case 'instructions': loadInstructions(); break;
+      case 'stocks':       loadStocks();       break;
     }
   }
 
@@ -173,6 +174,7 @@ const App = (() => {
       renderRecentProjects(data.recent_projects || []);
       renderRecentIssues(data.recent_issues || []);
       renderUrgentInstructions(data.urgent_instructions || []);
+      renderDashStocks(data.stocks || {});
       updateNavBadges(data);
     } catch (_) { /* toast already shown */ }
   }
@@ -670,6 +672,298 @@ const App = (() => {
   }
 
   /* ============================================================
+     STOCKS
+     ============================================================ */
+
+  /** Format currency value */
+  function fmtCurrency(amount, currency) {
+    if (currency === 'USD') {
+      return '$' + Number(amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    return '₩' + Math.round(amount).toLocaleString('ko-KR');
+  }
+
+  /** P&L HTML span */
+  function pnlHtml(pnl, pnl_pct, currency) {
+    if (!pnl && pnl !== 0) return '<span class="pnl-zero">–</span>';
+    if (pnl === 0) return '<span class="pnl-zero">— (0%)</span>';
+    const sign = pnl > 0 ? '▲' : '▼';
+    const cls  = pnl > 0 ? 'pnl-positive' : 'pnl-negative';
+    const abs  = fmtCurrency(Math.abs(pnl), currency);
+    const pct  = Math.abs(pnl_pct).toFixed(2) + '%';
+    return `<span class="${cls}">${sign} ${abs}<br><small>${sign} ${pct}</small></span>`;
+  }
+
+  /** Render stock portfolio in dashboard */
+  function renderDashStocks(stocks) {
+    const section = document.getElementById('dash-stocks-section');
+    if (!stocks || !stocks.count) { section.style.display = 'none'; return; }
+    section.style.display = '';
+
+    // Mini stats
+    const ms = document.getElementById('dash-stock-mini-stats');
+    const krw = stocks.krw || {};
+    const usd = stocks.usd || {};
+    const miniItems = [
+      { lbl: '보유 종목', val: `${stocks.count}종목`, sub: `수익 ${stocks.profit_count} · 손실 ${stocks.loss_count}` },
+    ];
+    if (krw.investment > 0) {
+      miniItems.push({ lbl: 'KRW 투자금액', val: fmtCurrency(krw.investment, 'KRW'), pnl: krw.pnl, currency: 'KRW' });
+      miniItems.push({ lbl: 'KRW 평가금액', val: fmtCurrency(krw.current_value, 'KRW'), pnl: null });
+    }
+    if (usd.investment > 0) {
+      miniItems.push({ lbl: 'USD 투자금액', val: fmtCurrency(usd.investment, 'USD'), pnl: usd.pnl, currency: 'USD' });
+      miniItems.push({ lbl: 'USD 평가금액', val: fmtCurrency(usd.current_value, 'USD'), pnl: null });
+    }
+
+    const cols = 12 / Math.min(miniItems.length, 4);
+    ms.innerHTML = miniItems.map(m => {
+      const pnlStr = m.pnl != null
+        ? `<div style="font-size:.7rem;margin-top:.15rem;">${m.pnl >= 0 ? '<span class="pnl-positive">▲' : '<span class="pnl-negative">▼'} ${fmtCurrency(Math.abs(m.pnl), m.currency)}</span></div>`
+        : (m.sub ? `<div style="font-size:.7rem;color:#9ca3af;margin-top:.15rem;">${esc(m.sub)}</div>` : '');
+      return `<div class="col-sm-6 col-lg-${cols}">
+        <div class="stock-mini-stat">
+          <div class="val">${esc(m.val)}</div>
+          <div class="lbl">${esc(m.lbl)}</div>
+          ${pnlStr}
+        </div>
+      </div>`;
+    }).join('');
+
+    // Top holdings list
+    const list = document.getElementById('dash-stock-list');
+    const top = stocks.top || [];
+    if (!top.length) {
+      list.innerHTML = '<li><span class="text-muted small">보유 종목 없음</span></li>';
+      return;
+    }
+    list.innerHTML = top.map(s => `
+      <li>
+        <span class="badge-status badge-${esc(s.market)}" style="min-width:62px;text-align:center;">${esc(s.market)}</span>
+        <span class="title"><strong>${esc(s.name)}</strong>${s.ticker ? ` <small class="text-muted">${esc(s.ticker)}</small>` : ''}</span>
+        <span class="meta">${pnlHtml(s.pnl, s.pnl_pct, s.currency)}</span>
+      </li>
+    `).join('');
+  }
+
+  async function loadStocks() {
+    const market   = document.getElementById('stock-filter-market').value;
+    const currency = document.getElementById('stock-filter-currency').value;
+    const search   = document.getElementById('stock-filter-search').value.trim();
+    const params   = new URLSearchParams();
+    if (market)   params.set('market', market);
+    if (currency) params.set('currency', currency);
+    if (search)   params.set('search', search);
+
+    try {
+      const list = await apiFetch(`/api/stocks?${params}`);
+      renderStockSummaryCards(list);
+      renderStockTable(list);
+      document.getElementById('stock-count').textContent = `총 ${list.length}종목`;
+    } catch (_) {}
+  }
+
+  function renderStockSummaryCards(list) {
+    const container = document.getElementById('stock-summary-cards');
+    if (!list.length) { container.innerHTML = ''; return; }
+
+    let krwInv = 0, krwVal = 0, usdInv = 0, usdVal = 0;
+    let profitCnt = 0, lossCnt = 0;
+    list.forEach(s => {
+      if (s.currency === 'USD') { usdInv += s.total_investment; usdVal += s.current_value; }
+      else { krwInv += s.total_investment; krwVal += s.current_value; }
+      if (s.pnl > 0) profitCnt++;
+      else if (s.pnl < 0) lossCnt++;
+    });
+
+    const cards = [
+      { icon: 'bi-bar-chart-fill', color: 'purple', value: `${list.length}종목`, label: '보유 종목 수', sub: `수익 ${profitCnt} · 손실 ${lossCnt}` },
+    ];
+    if (krwInv > 0) {
+      const krwPnl = krwVal - krwInv;
+      const krwPct = krwInv > 0 ? (krwPnl / krwInv * 100) : 0;
+      cards.push({ icon: 'bi-currency-won', color: 'blue',   value: fmtCurrency(krwInv, 'KRW'), label: 'KRW 총 투자금액',  sub: '원화 종목 합산' });
+      cards.push({ icon: 'bi-wallet2',      color: 'green2', value: fmtCurrency(krwVal, 'KRW'), label: 'KRW 현재 평가금액', sub: pnlTextSub(krwPnl, krwPct, 'KRW') });
+    }
+    if (usdInv > 0) {
+      const usdPnl = usdVal - usdInv;
+      const usdPct = usdInv > 0 ? (usdPnl / usdInv * 100) : 0;
+      cards.push({ icon: 'bi-currency-dollar', color: 'yellow', value: fmtCurrency(usdInv, 'USD'), label: 'USD 총 투자금액',  sub: '달러 종목 합산' });
+      cards.push({ icon: 'bi-wallet2',          color: 'teal',   value: fmtCurrency(usdVal, 'USD'), label: 'USD 현재 평가금액', sub: pnlTextSub(usdPnl, usdPct, 'USD') });
+    }
+
+    container.innerHTML = cards.map(c => `
+      <div class="col-sm-6 col-xl-3">
+        <div class="stat-card">
+          <div class="stat-icon ${c.color}"><i class="bi ${c.icon}"></i></div>
+          <div class="stat-info">
+            <div class="stat-value" style="font-size:1.3rem;">${c.value}</div>
+            <div class="stat-label">${c.label}</div>
+            <div class="stat-sub">${c.sub}</div>
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  function pnlTextSub(pnl, pct, currency) {
+    if (pnl === 0) return '손익 없음';
+    const sign = pnl > 0 ? '▲' : '▼';
+    const cls  = pnl > 0 ? 'pnl-positive' : 'pnl-negative';
+    return `<span class="${cls}">${sign} ${fmtCurrency(Math.abs(pnl), currency)} (${Math.abs(pct).toFixed(2)}%)</span>`;
+  }
+
+  function renderStockTable(list) {
+    const tbody = document.getElementById('stock-tbody');
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="11">
+        <div class="empty-state"><div class="empty-icon">📈</div><p>보유 종목이 없습니다. 종목을 추가해보세요!</p></div>
+      </td></tr>`;
+      return;
+    }
+
+    const fmtNum = (n, currency) => {
+      if (currency === 'USD') return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      return Math.round(n).toLocaleString('ko-KR');
+    };
+    const sym = c => c === 'USD' ? '$' : '₩';
+
+    tbody.innerHTML = list.map(s => {
+      const pnlCls  = s.pnl > 0 ? 'pnl-positive' : s.pnl < 0 ? 'pnl-negative' : 'pnl-zero';
+      const pnlSign = s.pnl > 0 ? '▲' : s.pnl < 0 ? '▼' : '—';
+      const pctStr  = s.pnl_pct !== 0
+        ? `${pnlSign} ${Math.abs(s.pnl_pct).toFixed(2)}%`
+        : '0%';
+      return `
+        <tr>
+          <td>
+            <div class="fw-semibold">${esc(s.name)}</div>
+            ${s.ticker ? `<div class="text-muted small">${esc(s.ticker)}</div>` : ''}
+          </td>
+          <td>${badge(s.market)}</td>
+          <td class="text-end">${Number(s.quantity).toLocaleString('ko-KR', { maximumFractionDigits: 4 })}</td>
+          <td class="text-end"><small class="text-muted">${sym(s.currency)}</small>${fmtNum(s.avg_price, s.currency)}</td>
+          <td class="text-end"><small class="text-muted">${sym(s.currency)}</small>${fmtNum(s.current_price, s.currency)}</td>
+          <td class="text-end">${sym(s.currency)}${fmtNum(s.total_investment, s.currency)}</td>
+          <td class="text-end">${sym(s.currency)}${fmtNum(s.current_value, s.currency)}</td>
+          <td class="text-end"><span class="${pnlCls}">${pnlSign} ${sym(s.currency)}${fmtNum(Math.abs(s.pnl), s.currency)}</span></td>
+          <td class="text-end"><span class="${pnlCls} fw-semibold">${pctStr}</span></td>
+          <td class="text-muted small">${fmtDateShort(s.bought_date)}</td>
+          <td>
+            <button class="btn btn-action btn-edit me-1" onclick="App.openStockModal(${s.id})">
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button class="btn btn-action btn-delete" onclick="App.deleteStock(${s.id}, '${esc(s.name)}')">
+              <i class="bi bi-trash3"></i>
+            </button>
+          </td>
+        </tr>`;
+    }).join('');
+  }
+
+  function openStockModal(id = null) {
+    const title = document.getElementById('stockModalTitle');
+    title.textContent = id ? '종목 수정' : '종목 추가';
+
+    ['stock-id','stock-name','stock-ticker','stock-memo','stock-bought-date'].forEach(fid => {
+      document.getElementById(fid).value = '';
+    });
+    document.getElementById('stock-market').value        = 'KOSPI';
+    document.getElementById('stock-currency').value      = 'KRW';
+    document.getElementById('stock-quantity').value      = '';
+    document.getElementById('stock-avg-price').value     = '';
+    document.getElementById('stock-current-price').value = '';
+    document.getElementById('stock-pnl-preview').textContent = '–';
+
+    if (id) {
+      apiFetch(`/api/stocks/${id}`).then(s => {
+        document.getElementById('stock-id').value            = s.id;
+        document.getElementById('stock-name').value          = s.name || '';
+        document.getElementById('stock-ticker').value        = s.ticker || '';
+        document.getElementById('stock-market').value        = s.market || 'KOSPI';
+        document.getElementById('stock-currency').value      = s.currency || 'KRW';
+        document.getElementById('stock-quantity').value      = s.quantity ?? '';
+        document.getElementById('stock-avg-price').value     = s.avg_price ?? '';
+        document.getElementById('stock-current-price').value = s.current_price ?? '';
+        document.getElementById('stock-bought-date').value   = s.bought_date || '';
+        document.getElementById('stock-memo').value          = s.memo || '';
+        updateStockPnlPreview();
+      }).catch(() => {});
+    }
+
+    getModal('stockModal').show();
+  }
+
+  function updateStockPnlPreview() {
+    const qty     = parseFloat(document.getElementById('stock-quantity').value) || 0;
+    const avg     = parseFloat(document.getElementById('stock-avg-price').value) || 0;
+    const cur     = parseFloat(document.getElementById('stock-current-price').value) || 0;
+    const currency = document.getElementById('stock-currency').value;
+    const preview = document.getElementById('stock-pnl-preview');
+    if (!qty || !avg) { preview.textContent = '–'; return; }
+    const inv = qty * avg;
+    const val = qty * cur;
+    const pnl = val - inv;
+    const pct = inv > 0 ? (pnl / inv * 100) : 0;
+    const sign  = pnl >= 0 ? '▲' : '▼';
+    const cls   = pnl > 0 ? 'pnl-positive' : pnl < 0 ? 'pnl-negative' : 'pnl-zero';
+    preview.innerHTML = cur
+      ? `<span class="${cls}">${sign} ${fmtCurrency(Math.abs(pnl), currency)} (${Math.abs(pct).toFixed(2)}%)</span>`
+      : `총 매수금액: ${fmtCurrency(inv, currency)}`;
+  }
+
+  async function saveStock() {
+    const name = document.getElementById('stock-name').value.trim();
+    if (!name) { toast('종목명을 입력하세요.', 'error'); return; }
+    const qty = parseFloat(document.getElementById('stock-quantity').value);
+    if (!qty || qty <= 0) { toast('수량을 올바르게 입력하세요.', 'error'); return; }
+    const avg = parseFloat(document.getElementById('stock-avg-price').value);
+    if (!avg || avg <= 0) { toast('평균 매수가를 입력하세요.', 'error'); return; }
+
+    const id = document.getElementById('stock-id').value;
+    const payload = {
+      name,
+      ticker:        document.getElementById('stock-ticker').value.trim(),
+      market:        document.getElementById('stock-market').value,
+      currency:      document.getElementById('stock-currency').value,
+      quantity:      qty,
+      avg_price:     avg,
+      current_price: parseFloat(document.getElementById('stock-current-price').value) || 0,
+      bought_date:   document.getElementById('stock-bought-date').value || null,
+      memo:          document.getElementById('stock-memo').value,
+    };
+
+    try {
+      if (id) {
+        await apiFetch(`/api/stocks/${id}`, { method: 'PUT', body: JSON.stringify(payload) });
+        toast('종목이 수정되었습니다.');
+      } else {
+        await apiFetch('/api/stocks', { method: 'POST', body: JSON.stringify(payload) });
+        toast('종목이 추가되었습니다.');
+      }
+      getModal('stockModal').hide();
+      loadStocks();
+    } catch (_) {}
+  }
+
+  async function deleteStock(id, name) {
+    confirmDelete(`"${name}" 종목을 삭제하시겠습니까?`, async () => {
+      try {
+        await apiFetch(`/api/stocks/${id}`, { method: 'DELETE' });
+        toast('종목이 삭제되었습니다.');
+        loadStocks();
+      } catch (_) {}
+    });
+  }
+
+  function clearStockFilters() {
+    document.getElementById('stock-filter-market').value   = '';
+    document.getElementById('stock-filter-currency').value = '';
+    document.getElementById('stock-filter-search').value   = '';
+    loadStocks();
+  }
+
+  /* ============================================================
      Shared helpers
      ============================================================ */
 
@@ -705,6 +999,7 @@ const App = (() => {
   const debouncedLoadProjects     = debounce(loadProjects);
   const debouncedLoadIssues       = debounce(loadIssues);
   const debouncedLoadInstructions = debounce(loadInstructions);
+  const debouncedLoadStocks       = debounce(loadStocks);
 
   /* ============================================================
      Initialisation
@@ -740,13 +1035,16 @@ const App = (() => {
      Public API
      ============================================================ */
   return {
+    navigate,
     loadDashboard,
     loadProjects,
     loadIssues,
     loadInstructions,
+    loadStocks,
     debouncedLoadProjects,
     debouncedLoadIssues,
     debouncedLoadInstructions,
+    debouncedLoadStocks,
     openProjectModal,
     saveProject,
     deleteProject,
@@ -759,6 +1057,11 @@ const App = (() => {
     saveInstruction,
     deleteInstruction,
     clearInstructionFilters,
+    openStockModal,
+    saveStock,
+    deleteStock,
+    clearStockFilters,
+    updateStockPnlPreview,
   };
 
 })();
