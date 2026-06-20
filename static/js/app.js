@@ -146,12 +146,19 @@ const App = (() => {
   function navigate(viewId) {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.querySelectorAll('.bnav-item').forEach(n => n.classList.remove('active'));
 
     const view = document.getElementById(`view-${viewId}`);
     if (view) view.classList.add('active');
 
     const navItem = document.querySelector(`.nav-item[data-view="${viewId}"]`);
     if (navItem) navItem.classList.add('active');
+
+    const bnavItem = document.querySelector(`.bnav-item[data-view="${viewId}"]`);
+    if (bnavItem) bnavItem.classList.add('active');
+
+    // Scroll to top on mobile navigation
+    window.scrollTo({ top: 0, behavior: 'smooth' });
 
     // Load data for the activated view
     switch (viewId) {
@@ -276,13 +283,17 @@ const App = (() => {
                        + ((data.issues.by_status || {})['처리중'] || 0);
     const instPending  = data.instructions.pending || 0;
 
-    const ib = document.getElementById('nav-badge-issues');
-    if (issuePending > 0) { ib.textContent = issuePending; ib.classList.remove('d-none'); }
-    else { ib.classList.add('d-none'); }
+    const setBadge = (id, count) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      if (count > 0) { el.textContent = count; el.classList.remove('d-none'); }
+      else { el.classList.add('d-none'); }
+    };
 
-    const nb = document.getElementById('nav-badge-instructions');
-    if (instPending > 0) { nb.textContent = instPending; nb.classList.remove('d-none'); }
-    else { nb.classList.add('d-none'); }
+    setBadge('nav-badge-issues',        issuePending);
+    setBadge('nav-badge-instructions',  instPending);
+    setBadge('bnav-badge-issues',       issuePending);
+    setBadge('bnav-badge-instructions', instPending);
   }
 
   /* ============================================================
@@ -1013,6 +1024,15 @@ const App = (() => {
     document.querySelectorAll('.nav-item[data-view]').forEach(item => {
       item.addEventListener('click', () => navigate(item.dataset.view));
     });
+
+    // Bottom navigation (mobile)
+    document.querySelectorAll('.bnav-item[data-view]').forEach(item => {
+      item.addEventListener('click', () => navigate(item.dataset.view));
+    });
+
+    // Handle ?view=xxx shortcut from PWA shortcuts
+    const urlView = new URLSearchParams(location.search).get('view');
+    if (urlView) navigate(urlView);
 
     // Confirm delete button
     document.getElementById('confirm-delete-btn').addEventListener('click', () => {
