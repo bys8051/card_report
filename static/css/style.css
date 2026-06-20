@@ -358,3 +358,30 @@ body {
   #sidebar { display: none; }
   #main { margin-left: 0; padding: 1rem; }
 }
+
+/* ---------- Stock P&L colours ----------------------------- */
+.pnl-positive { color: #15803d; font-weight: 600; }
+.pnl-negative { color: #b91c1c; font-weight: 600; }
+.pnl-zero     { color: #9ca3af; }
+.stat-icon.purple  { background: #ede9fe; color: #5b21b6; }
+.stat-icon.green2  { background: #dcfce7; color: #15803d; }
+.stat-icon.teal    { background: #ccfbf1; color: #0f766e; }
+
+/* Stock market badges */
+.badge-KOSPI  { background: #dbeafe; color: #1e40af; }
+.badge-KOSDAQ { background: #dcfce7; color: #15803d; }
+.badge-NYSE   { background: #fef3c7; color: #92400e; }
+.badge-NASDAQ { background: #ffe4e6; color: #9f1239; }
+.badge-KRW    { background: #f0f4ff; color: #3730a3; }
+.badge-USD    { background: #fef9c3; color: #713f12; }
+
+/* Stock mini stat card inside dashboard */
+.stock-mini-stat {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: .8rem 1rem;
+  text-align: center;
+}
+.stock-mini-stat .val  { font-size: 1.1rem; font-weight: 700; line-height: 1.2; }
+.stock-mini-stat .lbl  { font-size: .72rem; color: #6b7280; margin-top: .15rem; }

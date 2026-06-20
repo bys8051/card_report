@@ -50,6 +50,10 @@
     지시사항
     <span class="nav-badge d-none" id="nav-badge-instructions"></span>
   </div>
+  <div class="nav-item" data-view="stocks">
+    <span class="nav-icon"><i class="bi bi-graph-up-arrow"></i></span>
+    주식 투자
+  </div>
 </nav>
 
 <!-- ========================================================
@@ -71,6 +75,25 @@
     <!-- Stat cards row -->
     <div class="row g-3 mb-4" id="dash-stats">
       <!-- Filled by JS -->
+    </div>
+
+    <!-- Stock portfolio section (shown when stocks exist) -->
+    <div id="dash-stocks-section" style="display:none;" class="mb-4">
+      <div class="card">
+        <div class="card-header-custom d-flex align-items-center">
+          <i class="bi bi-graph-up-arrow text-success me-2"></i>
+          <span class="fw-bold">주식 포트폴리오 현황</span>
+          <button class="btn btn-sm btn-outline-success ms-auto" onclick="App.navigate('stocks')">
+            전체 보기 →
+          </button>
+        </div>
+        <div class="card-body-custom">
+          <div class="row g-3 mb-3" id="dash-stock-mini-stats"></div>
+          <ul class="recent-list" id="dash-stock-list">
+            <li><span class="text-muted small">로딩 중...</span></li>
+          </ul>
+        </div>
+      </div>
     </div>
 
     <!-- Recent rows -->
@@ -278,6 +301,68 @@
         </thead>
         <tbody id="inst-tbody">
           <tr><td colspan="8" class="text-center py-4 text-muted">로딩 중...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ======================================================
+       VIEW: STOCKS
+       ====================================================== -->
+  <section class="view" id="view-stocks">
+    <div class="section-header">
+      <h1 class="section-title"><i class="bi bi-graph-up-arrow me-2 text-success"></i>주식 투자 관리</h1>
+      <button class="btn btn-success btn-sm" onclick="App.openStockModal()">
+        <i class="bi bi-plus-lg me-1"></i>종목 추가
+      </button>
+    </div>
+
+    <!-- Portfolio summary cards -->
+    <div class="row g-3 mb-3" id="stock-summary-cards"></div>
+
+    <!-- Filter bar -->
+    <div class="filter-bar">
+      <select class="form-select" id="stock-filter-market" onchange="App.loadStocks()">
+        <option value="">전체 시장</option>
+        <option value="KOSPI">KOSPI</option>
+        <option value="KOSDAQ">KOSDAQ</option>
+        <option value="NYSE">NYSE</option>
+        <option value="NASDAQ">NASDAQ</option>
+        <option value="기타">기타</option>
+      </select>
+      <select class="form-select" id="stock-filter-currency" onchange="App.loadStocks()">
+        <option value="">전체 통화</option>
+        <option value="KRW">KRW (원화)</option>
+        <option value="USD">USD (달러)</option>
+      </select>
+      <input type="text" class="form-control" id="stock-filter-search" placeholder="종목명 / 티커 검색…"
+             oninput="App.debouncedLoadStocks()">
+      <button class="btn btn-sm btn-outline-secondary" onclick="App.clearStockFilters()">
+        <i class="bi bi-x-circle me-1"></i>초기화
+      </button>
+      <span class="ms-auto small text-muted" id="stock-count"></span>
+    </div>
+
+    <!-- Table -->
+    <div class="table-container">
+      <table class="table table-hover" id="stock-table">
+        <thead>
+          <tr>
+            <th>종목명</th>
+            <th>시장</th>
+            <th>수량</th>
+            <th>평균매수가</th>
+            <th>현재가</th>
+            <th>총 매수금액</th>
+            <th>현재평가금액</th>
+            <th>손익금액</th>
+            <th>수익률</th>
+            <th>매수일</th>
+            <th style="width:90px;">관리</th>
+          </tr>
+        </thead>
+        <tbody id="stock-tbody">
+          <tr><td colspan="11" class="text-center py-4 text-muted">로딩 중...</td></tr>
         </tbody>
       </table>
     </div>
@@ -503,6 +588,80 @@
       <div class="modal-footer justify-content-center gap-2">
         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
         <button type="button" class="btn btn-danger btn-sm" id="confirm-delete-btn">삭제</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ========================================================
+     MODAL: STOCK
+     ======================================================== -->
+<div class="modal fade" id="stockModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header" style="background:#198754;">
+        <h5 class="modal-title" id="stockModalTitle">종목 추가</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="stock-id">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label">종목명 <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" id="stock-name" placeholder="예: 삼성전자, Apple Inc." required>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">종목코드 / 티커</label>
+            <input type="text" class="form-control" id="stock-ticker" placeholder="예: 005930, AAPL">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">시장</label>
+            <select class="form-select" id="stock-market">
+              <option value="KOSPI">KOSPI</option>
+              <option value="KOSDAQ">KOSDAQ</option>
+              <option value="NYSE">NYSE</option>
+              <option value="NASDAQ">NASDAQ</option>
+              <option value="기타">기타</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">통화</label>
+            <select class="form-select" id="stock-currency">
+              <option value="KRW">KRW (원화)</option>
+              <option value="USD">USD (달러)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">수량 (주) <span class="text-danger">*</span></label>
+            <input type="number" class="form-control" id="stock-quantity" min="0" step="0.0001" placeholder="0" oninput="App.updateStockPnlPreview()">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">평균 매수가 <span class="text-danger">*</span></label>
+            <input type="number" class="form-control" id="stock-avg-price" min="0" step="0.01" placeholder="0" oninput="App.updateStockPnlPreview()">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">현재가</label>
+            <input type="number" class="form-control" id="stock-current-price" min="0" step="0.01" placeholder="0" oninput="App.updateStockPnlPreview()">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">매수일</label>
+            <input type="date" class="form-control" id="stock-bought-date">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">예상 손익 (현재가 기준)</label>
+            <div class="form-control bg-light border rounded px-3 py-2" id="stock-pnl-preview" style="font-size:.9rem;min-height:38px;">–</div>
+          </div>
+          <div class="col-12">
+            <label class="form-label">메모</label>
+            <textarea class="form-control" id="stock-memo" rows="2" placeholder="메모 (선택사항)"></textarea>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+        <button type="button" class="btn btn-success" onclick="App.saveStock()">
+          <i class="bi bi-check-lg me-1"></i>저장
+        </button>
       </div>
     </div>
   </div>
